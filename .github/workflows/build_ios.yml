@@ -225,3 +225,183 @@ jobs:
               uint8_t buf[4096];
               int32_t len = ::query_card(pduel, player_id, location, sequence, query_flag, buf, use_cache ? 1 : 0);
               if (len > 0) {
+                  result.resize(len);
+                  std::memcpy(result.ptrw(), buf, len);
+              }
+              return result;
+          }
+
+          int YGOProBridge::query_field_count(int player_id, int location) {
+              if (!pduel) return 0;
+              return ::query_field_count(pduel, player_id, location);
+          }
+
+          PackedByteArray YGOProBridge::query_field_card(int player_id, int location, int query_flag, bool use_cache) {
+              PackedByteArray result;
+              if (!pduel) return result;
+              uint8_t buf[16384];
+              int32_t len = ::query_field_card(pduel, player_id, location, query_flag, buf, use_cache ? 1 : 0);
+              if (len > 0) {
+                  result.resize(len);
+                  std::memcpy(result.ptrw(), buf, len);
+              }
+              return result;
+          }
+
+          void YGOProBridge::set_response_int(int value) {
+              if (pduel) ::set_responsei(pduel, value);
+          }
+
+          void YGOProBridge::set_response_bytes(const PackedByteArray& data) {
+              if (pduel && data.size() > 0) {
+                  ::set_responseb(pduel, const_cast<uint8_t*>(data.ptr()));
+              }
+          }
+
+          int YGOProBridge::preload_script(const String& script_name) {
+              if (!pduel) return 0;
+              return ::preload_script(pduel, script_name.utf8().get_data());
+          }
+          EOF
+
+          cat << 'EOF' > src/register_types.cpp
+          #include "ygopro_bridge.h"
+          #include <gdextension_interface.h>
+          #include <godot_cpp/core/defs.hpp>
+          #include <godot_cpp/godot.hpp>
+
+          using namespace godot;
+
+          void initialize_ygopro_module(ModuleInitializationLevel p_level) {
+              if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+                  return;
+              }
+              ClassDB::register_class<YGOProBridge>();
+          }
+
+          void uninitialize_ygopro_module(ModuleInitializationLevel p_level) {
+              if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+                  return;
+              }
+          }
+
+          extern "C" {
+          GDExtensionBool GDE_EXPORT ygopro_library_init(
+              GDExtensionInterfaceGetProcAddress p_get_proc_address,
+              const GDExtensionClassLibraryPtr p_library,
+              GDExtensionInitialization *r_initialization
+          ) {
+              godot::GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
+              init_obj.register_initializer(initialize_ygopro_module);
+              init_obj.register_terminator(uninitialize_ygopro_module);
+              init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+              return init_obj.init();
+          }
+          }
+          EOF
+
+          cat << 'EOF' > SConstruct
+          #!/usr/bin/env python
+          import os
+          import sys
+
+          env = SConscript("godot-cpp/SConstruct")
+
+          env.Append(CPPPATH=[
+              "src/",
+              "thirdparty/ygopro-core/",
+              "thirdparty/lua/"
+          ])
+
+          sources = Glob("src/*.cpp")
+          sources += Glob("thirdparty/ygopro-core/*.cpp")
+          sources += Glob("thirdparty/lua/*.c")
+
+          sources = [s for s in sources if os.path.basename(str(s)) not in ["lua.c", "luac.c"]]
+
+          if env["platform"] == "ios":
+              library = env.StaticLibrary(
+                  "project/addons/ygopro_bridge/bin/ios/libygopro_bridge.{}.{}.a".format(
+                      env["platform"], env["target"]
+                  ),
+                  source=sources,
+              )
+          elif env["platform"] == "windows":
+              library = env.SharedLibrary(
+                  "project/addons/ygopro_bridge/bin/windows/libygopro_bridge.{}.{}.dll".format(
+                      env["platform"], env["target"]
+                  ),
+                  source=sources,
+              )
+          elif env["platform"] == "macos":
+              library = env.SharedLibrary(
+                  "project/addons/ygopro_bridge/bin/macos/libygopro_bridge.{}.{}.dylib".format(
+                      env["platform"], env["target"]
+                  ),
+                  source=sources,
+              )
+          else:
+              library = env.SharedLibrary(
+                  "project/addons/ygopro_bridge/bin/linux/libygopro_bridge.{}.{}.so".format(
+                      env["platform"], env["target"]
+                  ),
+                  source=sources,
+              )
+
+          Default(library)
+          EOF
+
+          cat << 'EOF' > ygopro_bridge.gdextension
+          [configuration]
+
+          entry_symbol = "ygopro_library_init"
+          compatibility_minimum = "4.3"
+          reloadable = false
+
+          [libraries]
+
+          ios.debug.arm64 = "res://addons/ygopro_bridge/bin/ios/libygopro_bridge.ios.template_debug.arm64.a"
+          ios.release.arm64 = "res://addons/ygopro_bridge/bin/ios/libygopro_bridge.ios.template_release.arm64.a"
+          windows.debug.x86_64 = "res://addons/ygopro_bridge/bin/windows/libygopro_bridge.windows.template_debug.x86_64.dll"
+          windows.release.x86_64 = "res://addons/ygopro_bridge/bin/windows/libygopro_bridge.windows.template_release.x86_64.dll"
+          macos.debug = "res://addons/ygopro_bridge/bin/macos/libygopro_bridge.macos.template_debug.universal.dylib"
+          macos.release = "res://addons/ygopro_bridge/bin/macos/libygopro_bridge.macos.template_release.universal.dylib"
+          EOF
+
+      - name: 2. Setup Python & SCons
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install scons
+
+      - name: 3. Clone godot-cpp (Godot 4.x compatible)
+        run: |
+          git clone --depth 1 https://github.com/godotengine/godot-cpp.git godot-cpp
+
+      - name: 4. Clone ygopro-core & Lua 5.4
+        run: |
+          mkdir -p thirdparty
+          git clone --depth 1 https://github.com/Fluorohydride/ygopro-core.git thirdparty/ygopro-core
+          curl -L -o lua.tar.gz https://www.lua.org/ftp/lua-5.4.7.tar.gz
+          tar -xzf lua.tar.gz
+          mkdir -p thirdparty/lua
+          cp lua-5.4.7/src/*.c thirdparty/lua/
+          cp lua-5.4.7/src/*.h thirdparty/lua/
+
+      - name: 5. Compile iOS Static Library (arm64)
+        run: |
+          mkdir -p project/addons/ygopro_bridge/bin/ios
+          scons platform=ios target=template_release arch=arm64 ios_simulator=no -j4
+
+      - name: 6. Copy .gdextension & Package Artifact
+        run: |
+          cp ygopro_bridge.gdextension project/addons/ygopro_bridge/
+          mkdir -p output_artifact/addons/ygopro_bridge/bin/ios
+          cp project/addons/ygopro_bridge/ygopro_bridge.gdextension output_artifact/addons/ygopro_bridge/
+          cp project/addons/ygopro_bridge/bin/ios/*.a output_artifact/addons/ygopro_bridge/bin/ios/
+
+      - name: 7. Upload Compiled iOS Bridge Library
+        uses: actions/upload-artifact@v4
+        with:
+          name: ygopro_bridge_ios_arm64
+          path: output_artifact/addons/ygopro_bridge/
