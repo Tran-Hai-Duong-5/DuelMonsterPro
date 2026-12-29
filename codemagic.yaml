@@ -8,19 +8,21 @@ workflows:
         script: python3 setup.py
       - name: 2. Install SCons and Clone Dependencies
         script: |
+          set -e
           pip3 install scons
-          git clone --depth 1 https://github.com/godotengine/godot-cpp.git godot-cpp
+          git clone --depth 1 https://github.com godot-cpp
           mkdir -p thirdparty
-          git clone --depth 1 https://github.com/Fluorohydride/ygopro-core.git thirdparty/ygopro-core
-          curl -L -o lua.tar.gz https://www.lua.org/ftp/lua-5.4.7.tar.gz
+          git clone --depth 1 https://github.com thirdparty/ygopro-core
+          curl -L -o lua.tar.gz https://lua.org
           tar -xzf lua.tar.gz
           mkdir -p thirdparty/lua
           cp lua-5.4.7/src/*.c thirdparty/lua/
           cp lua-5.4.7/src/*.h thirdparty/lua/
       - name: 3. Compile iOS Static Library
         script: |
+          set -e
           mkdir -p project/addons/ygopro_bridge/bin/ios
-          scons platform=ios target=template_release arch=arm64 ios_simulator=no -j4
+          scons platform=ios target=template_release arch=arm64 ios_simulator=no ios_version=15.0 -j4
           cp ygopro_bridge.gdextension project/addons/ygopro_bridge/
           zip -r ygopro_bridge_ios_arm64.zip project/addons/ygopro_bridge/
     artifacts:
