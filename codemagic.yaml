@@ -21,7 +21,7 @@ workflows:
           mkdir -p thirdparty/lua
           cp lua-5.4.7/src/*.c thirdparty/lua/
           cp lua-5.4.7/src/*.h thirdparty/lua/
-          sed -i '' 's/l_system(cmd)/(-1)/g' thirdparty/lua/loslib.c
+          sed -i '' 's/= l_system(cmd);/= (-1);/g' thirdparty/lua/loslib.c
       - name: 3. Compile iOS Static Library
         script: |
           set -e
