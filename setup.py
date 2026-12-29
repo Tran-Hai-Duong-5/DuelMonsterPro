@@ -129,7 +129,11 @@ uint32_t YGOProBridge::static_card_reader(uint32_t code, void* data) {
     }
     cdata->code = dict.get("id", code);
     cdata->alias = dict.get("alias", 0);
-    cdata->setcode = dict.get("setcode", 0);
+    uint64_t sc = (uint64_t)(int64_t)dict.get("setcode", 0);
+for (int i = 0; i < 4; i++) {
+    cdata->setcode[i] = (uint16_t)((sc >> (i * 16)) & 0xFFFF);
+}
+
     cdata->type = dict.get("type", 0);
     cdata->level = dict.get("level", 0);
     cdata->attribute = dict.get("attribute", 0);
