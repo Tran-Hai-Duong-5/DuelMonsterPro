@@ -10,10 +10,12 @@ workflows:
         script: |
           set -e
           pip3 install scons
-          git clone --depth 1 https://github.com godot-cpp
+          GH="https://github.com"
+          git clone --depth 1 "$GH/godotengine/godot-cpp.git" godot-cpp
           mkdir -p thirdparty
-          git clone --depth 1 https://github.com thirdparty/ygopro-core
-          curl -L -o lua.tar.gz https://lua.org
+          git clone --depth 1 "$GH/Fluorohydride/ygopro-core.git" thirdparty/ygopro-core
+          LUA_URL="https://lua.org"
+          curl -L -o lua.tar.gz "$LUA_URL"
           tar -xzf lua.tar.gz
           mkdir -p thirdparty/lua
           cp lua-5.4.7/src/*.c thirdparty/lua/
