@@ -14,8 +14,9 @@ workflows:
           git clone --depth 1 "$GH/godotengine/godot-cpp.git" godot-cpp
           mkdir -p thirdparty
           git clone --depth 1 "$GH/Fluorohydride/ygopro-core.git" thirdparty/ygopro-core
-          LUA_URL="https://lua.org"
-          curl -L -o lua.tar.gz "$LUA_URL"
+          LUA_HOST="https://lua.org"
+          LUA_FILE="/ftp/lua-5.4.7.tar.gz"
+          curl -L -o lua.tar.gz "$LUA_HOST$LUA_FILE"
           tar -xzf lua.tar.gz
           mkdir -p thirdparty/lua
           cp lua-5.4.7/src/*.c thirdparty/lua/
