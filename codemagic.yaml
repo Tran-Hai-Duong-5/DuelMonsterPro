@@ -25,7 +25,7 @@ workflows:
         script: |
           set -e
           mkdir -p project/addons/ygopro_bridge/bin/ios
-          scons platform=ios target=template_release arch=arm64 ios_simulator=no ios_api_version=15.0 -j4
+          scons platform=ios target=template_release arch=arm64 ios_simulator=no api_version=4.4 -j4
           cp ygopro_bridge.gdextension project/addons/ygopro_bridge/
           zip -r ygopro_bridge_ios_arm64.zip project/addons/ygopro_bridge/
     artifacts:
