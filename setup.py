@@ -327,5 +327,6 @@ ios.release.arm64 = "res://addons/ygopro_bridge/bin/ios/libygopro_bridge.ios.tem
 
 for path, content in files.items():
     with open(path, "w", encoding="utf-8") as f:
-        f.write(content.strip() + "
-")
+        f.write(content.strip())
+        f.write(chr(10))
+
